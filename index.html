@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>前端框架"变慢了吗"——量化验证报告</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1115; --card:#181b22; --card2:#1f2430; --ink:#e8eaed; --muted:#9aa3b2;
+    --line:#2a2f3a; --accent:#5b9dff; --green:#3ecf8e; --amber:#f5b445; --red:#ef5f6b;
+    --react:#61dafb; --vue:#42b883; --ng:#dd0031; --svelte:#ff3e00; --solid:#4f88c6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Helvetica,Arial,sans-serif;
+    line-height:1.65;font-size:15px;}
+  .wrap{max-width:960px;margin:0 auto;padding:44px 22px 80px;}
+  header h1{font-size:30px;line-height:1.25;margin:0 0 10px;letter-spacing:-.3px;}
+  header .sub{color:var(--muted);font-size:15px;margin:0 0 4px;}
+  header .meta{color:#6b7385;font-size:13px;margin-top:14px;}
+  .tldr{background:linear-gradient(135deg,#1b2230,#181b22);border:1px solid var(--line);
+    border-radius:14px;padding:22px 24px;margin:26px 0 8px;}
+  .tldr h2{margin:0 0 10px;font-size:15px;color:var(--accent);letter-spacing:.5px;text-transform:uppercase;}
+  .tldr p{margin:0 0 10px;font-size:16px;}
+  .tldr p:last-child{margin-bottom:0;}
+  .verdict-pill{display:inline-block;font-weight:700;padding:1px 8px;border-radius:6px;font-size:14px;}
+  .p-partial{background:rgba(245,180,69,.16);color:var(--amber);}
+  .p-yes{background:rgba(62,207,142,.16);color:var(--green);}
+  .p-weak{background:rgba(239,95,107,.16);color:var(--red);}
+  section{margin-top:40px;}
+  h2.sec{font-size:22px;margin:0 0 4px;letter-spacing:-.2px;}
+  .sec-tag{color:var(--muted);font-size:13px;margin-bottom:16px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:16px 0;}
+  .chart-box{position:relative;height:340px;margin:6px 0 4px;}
+  .chart-cap{color:var(--muted);font-size:12.5px;margin-top:10px;border-top:1px solid var(--line);padding-top:8px;}
+  p{margin:12px 0;}
+  .strong{color:var(--green);font-weight:600;}
+  .mid{color:var(--amber);font-weight:600;}
+  .weak{color:var(--red);font-weight:600;}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);}
+  th{color:var(--muted);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.4px;}
+  td.num{font-variant-numeric:tabular-nums;text-align:right;}
+  .scorecard td,.scorecard th{padding:12px 10px;vertical-align:top;}
+  .badge{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;}
+  .b-strong{background:rgba(62,207,142,.15);color:var(--green);}
+  .b-mid{background:rgba(245,180,69,.15);color:var(--amber);}
+  .b-weak{background:rgba(239,95,107,.15);color:var(--red);}
+  .callout{border-left:3px solid var(--accent);background:var(--card2);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;font-size:14px;}
+  .callout.warn{border-left-color:var(--amber);}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:680px){.grid2{grid-template-columns:1fr;}.chart-box{height:300px;}}
+  ul{padding-left:20px;} li{margin:6px 0;}
+  .foot{color:#6b7385;font-size:12px;margin-top:50px;border-top:1px solid var(--line);padding-top:18px;}
+  .foot a{color:#7d93b8;text-decoration:none;} .foot a:hover{text-decoration:underline;}
+  details{margin:8px 0;} summary{cursor:pointer;color:var(--accent);font-size:14px;}
+  .kpi-row{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0;}
+  .kpi{flex:1;min-width:150px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+  .kpi .n{font-size:24px;font-weight:700;letter-spacing:-.5px;}
+  .kpi .l{color:var(--muted);font-size:12.5px;margin-top:2px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>前端"变慢了吗"？<br>——一个前端工程师直觉的量化验证</h1>
+  <p class="sub">用四个维度、可核验的公开数据，检验"AI 时代前端框架迭代变慢、被 best practice 收编、开发者被动选型"这一感受。</p>
+  <p class="meta">数据截至 2026-07 · 来源：npm 官方下载 API、State of JS 2024/2025、Stack Overflow 开发者调查、JS Rising Stars、框架官方发版记录等（文末附全部链接）</p>
+</header>
+
+<div class="tldr">
+  <h2>一句话结论</h2>
+  <p><strong>你的方向对，但把因果过度压在了"AI"身上。</strong>前端确实进入了明显的<b>放缓 / 收敛 / 降温</b>期——这三件事数据上都成立。但真正的驱动力是三股力量的叠加：<b>框架成熟（早在 2020 就开始）＋ 2022–2024 经济收紧裁员 ＋ AI 默认栈崛起（2023 起）</b>。AI 更像是"最后一推"和"话题吸走者"，而不是唯一或首要原因。</p>
+  <p>"开发者被动接受框架"这点：在<b>默认心智层面成立</b>（不选 React 全家桶越来越像需要理由的少数派决定），但在<b>可选项数量层面不成立</b>（长尾框架仍在增长、新工具仍在涌现）。</p>
+</div>
+
+<!-- SCORECARD -->
+<section>
+  <h2 class="sec">记分卡：你的四个直觉，各对多少</h2>
+  <div class="sec-tag">证据强度：<span class="strong">强</span>＝多个独立来源互证 · <span class="mid">中</span>＝有数据但可另有解释 · <span class="weak">弱</span>＝仅观点/机制推演</div>
+  <div class="card">
+  <table class="scorecard">
+    <tr><th>你的直觉</th><th>裁决</th><th>证据</th><th>关键辨析</th></tr>
+    <tr>
+      <td><b>① 迭代速度变慢</b></td>
+      <td><span class="verdict-pill p-partial">部分对</span></td>
+      <td><span class="badge b-strong">强</span></td>
+      <td>发版间隔确实拉长、新框架"出圈"断崖式下降。但主因是<b>成熟＋经济</b>，放缓时间线早于 AI。<b>这是最容易被误归因给 AI 的一项。</b></td>
+    </tr>
+    <tr>
+      <td><b>② 生态在收敛</b></td>
+      <td><span class="verdict-pill p-yes">对（有前提）</span></td>
+      <td><span class="badge b-strong">强</span></td>
+      <td>是"赢家集中"（React 83.6% 份额、官方弃用 CRA、Vite 成事实标准），<b>不是"选择枯竭"</b>——长尾照样在长。</td>
+    </tr>
+    <tr>
+      <td><b>③ AI 默认栈崛起</b></td>
+      <td><span class="verdict-pill p-yes">对</span> <span style="color:var(--muted);font-size:12px">/ 因果</span> <span class="verdict-pill p-weak">存疑</span></td>
+      <td><span class="badge b-strong">强</span> / <span class="badge b-weak">弱</span></td>
+      <td>工具崛起是硬事实（shadcn/ui 18 个月 39×）。但"AI <b>导致</b>创新变慢"仅有机制推演，无纵向实测。</td>
+    </tr>
+    <tr>
+      <td><b>④ 开发者关注度降温</b></td>
+      <td><span class="verdict-pill p-partial">对，但要拆开</span></td>
+      <td><span class="badge b-strong">强</span></td>
+      <td>"追新欲"真降温；但<b>使用量没降反升</b>；Stack Overflow 暴跌主因是 AI 替代问答，不等于框架失宠。</td>
+    </tr>
+  </table>
+  </div>
+</section>
+
+<!-- DIM 1 -->
+<section>
+  <h2 class="sec">① 迭代速度：确实变慢，但"成熟"比"AI"更能解释</h2>
+  <div class="sec-tag">指标：主流框架 major 版本间隔 · 每年新出圈框架数量</div>
+
+  <div class="card">
+    <div class="chart-box"><canvas id="chartGaps"></canvas></div>
+    <div class="chart-cap">React 相邻 major 版本的间隔（年）。真正的架构革命（Hooks/并发/Compiler）集中在 2019–2024；React 19 之后已 <b>约 19 个月无新 major</b>。Vue 3.0 后近 6 年无新 major，Solid 1.0 后 5 年无 2.0。</div>
+  </div>
+
+  <div class="card">
+    <div class="chart-box"><canvas id="chartNewFw"></canvas></div>
+    <div class="chart-cap">获得规模化关注的"新框架/meta-framework"数量（按时段）。2010 年代中期"每几个月一个"，2020–2023 收窄到 Solid/Astro/Qwik 三波，<b>2024–2026 挂零</b>。</div>
+  </div>
+
+  <p>发版间隔拉长、新框架断供，这两条<span class="strong">证据很强</span>，State of JS 2024 与 SolidJS 作者 Ryan Carniato 的年度总结都直接印证"排名一年几乎不动"。</p>
+
+  <div class="callout warn">
+    <b>最关键的混淆项 —— 别把这笔账全记在 AI 头上。</b>放缓的<b>时间线早于 AI 编程工具规模化</b>：Vue 3 的空窗从 2020 就开始，React 节奏在 17（2020）已放缓，而 ChatGPT/Copilot 起量在 2022 底之后。Carniato 明确点名的推手是"<b>全球经济收紧预算、把方案留在安全路径</b>"（对应 2022–2024 大厂裁员、React 核心团队人员流失），并直言"<b>AI 对框架本身的影响仍很小</b>"。所以"变慢"真实存在，但归因应是<b>成熟 &gt; 经济 &gt; AI</b>。
+  </div>
+  <p style="color:var(--muted);font-size:13px">注意反例：<b>Angular 每约 6 个月一个 major</b>（v9→v22）。这说明"版本号频率"≠"创新速度"——高频 major 多是日历驱动的渐进改进。所以"发版变慢"本身是个噪声较大的指标，需与"新范式出现频率"合看。</p>
+</section>
+
+<!-- DIM 2 -->
+<section>
+  <h2 class="sec">② 生态收敛：是"赢家通吃"，不是"没得选"</h2>
+  <div class="sec-tag">指标：npm 下载份额集中度 · 全家桶渗透率 · 工具链统一</div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="chart-box"><canvas id="chartShare"></canvas></div>
+      <div class="chart-cap">2026 核心库 npm 周下载份额。React 占 <b>83.6%</b>——与 State of JS 2025 问卷独立测得的使用率 83.6% <b>完全吻合</b>（两个独立来源互证）。</div>
+    </div>
+    <div class="card">
+      <div class="chart-box"><canvas id="chartGrowth"></canvas></div>
+      <div class="chart-cap">npm 周下载量：2020 → 2026（对数刻度）。React 增 16.7×，但 Next.js 增 <b>68×</b>——全家桶渗透远快于裸库。</div>
+    </div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="n" style="color:var(--react)">7.3% → 29.9%</div><div class="l">Next / React 下载比（全家桶渗透率）</div></div>
+    <div class="kpi"><div class="n" style="color:var(--svelte)">135M/周</div><div class="l">Vite 下载量，已超过 React 本体，满意度 98%</div></div>
+    <div class="kpi"><div class="n" style="color:var(--amber)">2025-02-14</div><div class="l">React 官方正式弃用 Create React App</div></div>
+  </div>
+
+  <p>收敛是<span class="strong">强证据</span>，而且是从制度层被推动的：React 官方弃用 CRA、文档改为推荐用框架（Next/React Router）、react-router v7 甚至把竞品 Remix 收编，构建工具则一边倒收敛到 Vite。</p>
+
+  <div class="callout">
+    <b>但"收敛"≠"选择变少"。</b>Svelte（+45% YoY）、Astro（+85% YoY）、Solid、HTMX、Bun、Rolldown 绝对量都在涨，没有一个在萎缩。可选项<b>数量没减少</b>，减少的是<b>份额和默认心智</b>。准确表述是：<b>不选 React 全家桶，正变成一个需要给理由的少数派决定。</b>——这恰好对应你说的"被动选择框架"，但它是心智默认，不是无可选。
+  </div>
+</section>
+
+<!-- DIM 3 -->
+<section>
+  <h2 class="sec">③ AI 默认栈：崛起是硬事实，"导致创新变慢"是假说</h2>
+  <div class="sec-tag">指标：shadcn/ui 与脚手架采用 · AI 编码工具规模 · 默认输出栈</div>
+
+  <div class="card">
+    <div class="chart-box"><canvas id="chartAI"></canvas></div>
+    <div class="chart-cap">shadcn/ui CLI 与 create-next-app 周下载量（对数刻度）。shadcn CLI 18 个月内 13.5 万 → 528 万（约 <b>39×</b>），增长斜率与 AI 编码爆发期高度重合。</div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="n">1.3M → 4.7M</div><div class="l">GitHub Copilot 付费订阅（2024Q1→2026-01）</div></div>
+    <div class="kpi"><div class="n">$0.1B → $4B</div><div class="l">Cursor 年化收入（2024→2026-05）</div></div>
+    <div class="kpi"><div class="n">70% → 84%</div><div class="l">开发者用/计划用 AI 工具（SO 2023→2025）</div></div>
+  </div>
+
+  <p>工具崛起、且 AI 默认吐出 <b>React + Tailwind + shadcn/ui</b>（v0 / Lovable / Bolt / Cursor 高度一致），这部分<span class="strong">证据强</span>。ICLR 2026 一篇论文还实测了机制：<b>越主流的栈，LLM 一两轮就能生成可运行代码；冷门/新兴栈要 5–10 轮</b>——形成"训练数据→生成成功率→采用→更多数据"的马太效应闭环。</p>
+
+  <div class="callout warn">
+    <b>因果链的后半段很弱。</b>从"AI 默认栈流行"到"开发者不再主动选型、框架因此停止创新"——目前<b>没有任何纵向研究</b>直接测到"选型多样性下降"或"新框架诞生速度因 AI 放缓"。反向信号也在：SO 2025 里开发者对 AI 的<b>信任度仅 29% 且在下降</b>，"广泛使用"没有等于"心悦诚服地交出选型权"。所以这一条应定性为<span class="weak">有理有据的担忧，而非已证实的结论</span>。
+  </div>
+</section>
+
+<!-- DIM 4 -->
+<section>
+  <h2 class="sec">④ 关注度降温：要拆成三层，别混为一谈</h2>
+  <div class="sec-tag">指标：State of JS 参与度 · 人均用过的框架数 · Stack Overflow 提问量 · 满意度</div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="chart-box"><canvas id="chartSO"></canvas></div>
+      <div class="chart-cap">Stack Overflow 月度提问量（万条）。从 2014 峰值约 20 万/月跌到 2025-12 的约 3,862 条。<b>但下滑始于 2014（早于 ChatGPT 两年）</b>，AI 只是加速器。</div>
+    </div>
+    <div class="card">
+      <div class="chart-box"><canvas id="chartSurvey"></canvas></div>
+      <div class="chart-cap">State of JS 参与人数（人）。2022 峰值 39,472 → 2024 仅 14,015。围观热情下降——但也混入了"调查疲劳"，不是纯兴趣信号。</div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <b>三层必须分开：</b>
+    <ul style="margin:8px 0 0">
+      <li><b>① 追新 / 主动探索欲</b>：<span class="strong">真降温（强）</span>。人均一生只用过 <b>2.5 个</b>前端框架；"每月换框架"的时代官方定性为已结束。</li>
+      <li><b>② 实际使用量</b>：<span class="weak">没降，反升</span>。React 采用率 39.5%→44.7%，npm 下载持续增长，框架满意度连续 5 年稳在 <b>3.8/4</b> 高位。这直接反驳"前端在衰败"。</li>
+      <li><b>③ Stack Overflow 提问</b>：<span class="strong">暴跌（强）</span>，但主因是 <b>AI 替代了问答</b>，且前端框架标签（reactjs/next.js）降幅还<b>小于</b>基础概念标签。不能算作"框架失宠"。</li>
+    </ul>
+  </div>
+  <p style="color:var(--muted);font-size:13px">同理，Google Trends 上某框架搜索回落，一部分是"成熟了不用天天搜"效应——用采用率与下载量同期上升即可反证。所以"搜索下降＝兴趣流失"是不成立的简单推断。</p>
+</section>
+
+<!-- SYNTHESIS -->
+<section>
+  <h2 class="sec">综合：你感受到的是真的，但机制被压缩了</h2>
+  <div class="card">
+    <p>把四个维度拼起来，最站得住脚的叙事是：</p>
+    <p style="font-size:16px"><b>前端在 2020 年前后进入成熟期（范式收敛、发版放缓）→ 2022–2024 经济收紧把资源和风险偏好推向"安全路径"（加速收敛）→ 2023 起 AI 默认栈崛起，把剩余的选型空间进一步压成默认，并把社区注意力整体吸走。</b></p>
+    <p>你的直觉里，<b>"现象"几乎全对</b>（变慢、收敛、best practice 当道、被动选型的观感）；需要修正的是<b>"归因"</b>——不是"AI 取代了前端创新"，而是"前端本就在成熟，AI 恰好在此时到场，既强化了收敛，又抢走了话题，于是主观上放大了'一切都因 AI 而停滞'的感受"。</p>
+    <p>对你作为前端工程师最有操作性的一条：<b>价值正从"选型/追新"转移到"在既定默认栈上做深"</b>——meta-framework、构建性能（Rust 系工具链）、Web 标准、以及"如何驾驭 AI 产出的同质化代码并在其上做出差异化"。这不是前端变得不重要，而是竞争的战场换了地方。</p>
+  </div>
+</section>
+
+<!-- CAVEATS -->
+<section>
+  <h2 class="sec">数据局限（诚实说明）</h2>
+  <div class="card">
+    <ul>
+      <li><b>GitHub 逐年 commit/贡献者硬数据缺失</b>：维度①的"活跃度"子指标没取到结构化时间序列，是本报告最弱环节。若要补，可用 GitHub API 或 git-of-theseus 跑核心仓库。</li>
+      <li><b>Google Trends 曲线为二手描述</b>：交互数据无法直接抓取，相关结论强度定为中/弱。</li>
+      <li><b>"AI 导致创新变慢"缺纵向实测</b>：这是整份报告因果链最薄弱处，属机制推演＋评论，不是证实结论。</li>
+      <li><b>npm 下载量的口径</b>：CI/CD、镜像、机器人会放大绝对值；但用于"份额/趋势对比"仍可靠，且与问卷交叉吻合。</li>
+      <li>State of JS 参与人数下滑同时受"调查疲劳、宣传渠道变化"影响，单独看会高估"降温"。</li>
+    </ul>
+  </div>
+</section>
+
+<div class="foot">
+  <p><b>主要来源</b>（节选，均为可核验公开数据）：</p>
+  <p>
+  npm 官方下载 API <a href="https://api.npmjs.org/downloads/">api.npmjs.org/downloads</a> ·
+  <a href="https://2024.stateofjs.com/en-US/libraries/front-end-frameworks/">State of JS 2024</a> ·
+  <a href="https://www.infoq.com/news/2026/03/state-of-js-survey-2025/">State of JS 2025 综述 (InfoQ)</a> ·
+  React 弃用 CRA <a href="https://react.dev/blog/2025/02/14/sunsetting-create-react-app">react.dev</a> ·
+  版本记录 <a href="https://endoflife.date/react">endoflife.date</a> ·
+  <a href="https://risingstars.js.org/2024/en">JS Rising Stars 2024</a> ·
+  Ryan Carniato <a href="https://dev.to/this-is-learning/javascript-frameworks-heading-into-2026-2hel">Heading into 2026</a> ·
+  <a href="https://survey.stackoverflow.co/2025/ai">Stack Overflow 2025 调查</a> ·
+  SO 提问下滑 <a href="https://blog.pragmaticengineer.com/stack-overflow-is-almost-dead/">Pragmatic Engineer</a> ·
+  分标签降幅 <a href="https://tomazweiss.github.io/blog/stackoverflow_decline/">tomazweiss</a> ·
+  马太效应论文 <a href="https://arxiv.org/abs/2509.23261">arXiv:2509.23261</a> ·
+  Cursor 收入 <a href="https://sacra.com/c/cursor/">Sacra</a> ·
+  Copilot 数据 <a href="https://www.getpanto.ai/blog/github-copilot-statistics">getpanto</a>
+  </p>
+  <p style="margin-top:14px">生成于 2026-07-02 · 数据由多来源交叉验证，结论按证据强度分级标注。指标与归因均可复核。</p>
+</div>
+
+</div>
+
+<script>
+Chart.defaults.color = '#9aa3b2';
+Chart.defaults.borderColor = '#2a2f3a';
+Chart.defaults.font.family = "-apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+const fmt = n => n>=1e6 ? (n/1e6).toFixed(0)+'M' : n>=1e3 ? (n/1e3).toFixed(0)+'k' : n;
+
+// 1. React major gaps
+new Chart(document.getElementById('chartGaps'),{
+  type:'bar',
+  data:{labels:['15→16\n(2016→17)','16→17\n(2017→20)','17→18\n(2020→22)','18→19\n(2022→24)','19→?\n(2024→今)'],
+    datasets:[{label:'相邻 major 间隔（年）',
+      data:[1.4,3.1,1.4,2.7,1.6],
+      backgroundColor:['#61dafb','#61dafb','#61dafb','#61dafb','rgba(97,218,251,.35)'],
+      borderRadius:6}]},
+  options:{plugins:{legend:{display:false},title:{display:true,text:'React major 版本间隔（最后一根＝19 之后至今仍在等待）',color:'#e8eaed',font:{size:13}}},
+    scales:{y:{title:{display:true,text:'年'},grid:{color:'#232833'}},x:{ticks:{font:{size:10}},grid:{display:false}}}}
+});
+
+// 2. New framework breakouts per era
+new Chart(document.getElementById('chartNewFw'),{
+  type:'bar',
+  data:{labels:['2010–2014','2015–2019','2020–2023','2024–2026'],
+    datasets:[{label:'出圈新框架数量',data:[6,5,3,0],
+      backgroundColor:['#3ecf8e','#5b9dff','#f5b445','#ef5f6b'],borderRadius:6}]},
+  options:{plugins:{legend:{display:false},title:{display:true,text:'获得规模化关注的"新框架"数量（按时段）',color:'#e8eaed',font:{size:13}}},
+    scales:{y:{title:{display:true,text:'个'},grid:{color:'#232833'},ticks:{stepSize:1}},x:{grid:{display:false}}}}
+});
+
+// 3. Core lib share 2026 (doughnut)
+new Chart(document.getElementById('chartShare'),{
+  type:'doughnut',
+  data:{labels:['React 83.6%','Vue 8.2%','Angular 3.5%','Svelte 3.1%','Solid 1.6%'],
+    datasets:[{data:[83.6,8.2,3.5,3.1,1.6],
+      backgroundColor:['#61dafb','#42b883','#dd0031','#ff3e00','#4f88c6'],borderColor:'#181b22',borderWidth:2}]},
+  options:{plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12}},
+    title:{display:true,text:'核心库 npm 周下载份额 (2026)',color:'#e8eaed',font:{size:13}}},cutout:'55%'}
+});
+
+// 4. Growth 2020 vs 2026 (log)
+new Chart(document.getElementById('chartGrowth'),{
+  type:'bar',
+  data:{labels:['React','Vue','Angular','Next.js'],
+    datasets:[
+      {label:'2020 周下载',data:[7851621,1636340,1552622,536000],backgroundColor:'#3a4250',borderRadius:4},
+      {label:'2026 周下载',data:[131198874,12866375,5513617,39171330],backgroundColor:'#5b9dff',borderRadius:4}]},
+  options:{plugins:{legend:{labels:{font:{size:11}}},title:{display:true,text:'npm 周下载 2020 → 2026（对数刻度）',color:'#e8eaed',font:{size:13}}},
+    scales:{y:{type:'logarithmic',ticks:{callback:v=>fmt(v)},grid:{color:'#232833'}},x:{grid:{display:false}}}}
+});
+
+// 5. AI tool adoption (log)
+new Chart(document.getElementById('chartAI'),{
+  type:'line',
+  data:{labels:['2024-06','2024-11','2025-06','2026-05'],
+    datasets:[
+      {label:'shadcn/ui CLI 周下载',data:[null,134910,1600000,5280857],
+        borderColor:'#3ecf8e',backgroundColor:'rgba(62,207,142,.1)',tension:.3,fill:true,spanGaps:true,pointRadius:4},
+      {label:'create-next-app 周下载',data:[84465,120000,186519,747156],
+        borderColor:'#61dafb',backgroundColor:'rgba(97,218,251,.08)',tension:.3,fill:true,pointRadius:4}]},
+  options:{plugins:{legend:{labels:{font:{size:11}}},title:{display:true,text:'"开箱即用"工具的采用曲线（对数刻度）',color:'#e8eaed',font:{size:13}}},
+    scales:{y:{type:'logarithmic',ticks:{callback:v=>fmt(v)},grid:{color:'#232833'}},x:{grid:{display:false}}}}
+});
+
+// 6. Stack Overflow monthly questions decline
+new Chart(document.getElementById('chartSO'),{
+  type:'line',
+  data:{labels:['2014','2016','2018','2020','2022-11','2024-12','2025-12'],
+    datasets:[{label:'SO 月提问量（万条）',data:[20,18,16,14,10.9,2.56,0.39],
+      borderColor:'#ef5f6b',backgroundColor:'rgba(239,95,107,.12)',tension:.3,fill:true,pointRadius:4}]},
+  options:{plugins:{legend:{display:false},title:{display:true,text:'Stack Overflow 月提问量（下滑始于 2014，早于 AI）',color:'#e8eaed',font:{size:13}}},
+    scales:{y:{title:{display:true,text:'万条/月'},grid:{color:'#232833'}},x:{grid:{display:false}}}}
+});
+
+// 7. State of JS participants
+new Chart(document.getElementById('chartSurvey'),{
+  type:'bar',
+  data:{labels:['2018','2020','2022','2023','2024'],
+    datasets:[{label:'参与人数',data:[20000,22000,39472,23540,14015],
+      backgroundColor:['#3a4250','#3a4250','#3ecf8e','#f5b445','#ef5f6b'],borderRadius:5}]},
+  options:{plugins:{legend:{display:false},title:{display:true,text:'State of JS 参与人数（2022 见顶后回落）',color:'#e8eaed',font:{size:13}}},
+    scales:{y:{ticks:{callback:v=>fmt(v)},grid:{color:'#232833'}},x:{grid:{display:false}}}}
+});
+</script>
+</body>
+</html>
